@@ -181,10 +181,13 @@ export default function AdminApp() {
         {hooks && (
           <ul className="hook-list">
             {hooks.map((h) => {
-              const problem = h.error || h.userErrors?.map((x) => x.message).join("; ");
+              const rawProblem = h.error || h.userErrors?.map((x) => x.message).join("; ");
+              const isAlreadyRegistered = rawProblem && /already been taken/i.test(rawProblem);
+              const problem = isAlreadyRegistered ? null : rawProblem;
+              const label = isAlreadyRegistered ? "active (already registered)" : "registered";
               return (
                 <li key={h.topic} className={problem ? "bad" : "good"}>
-                  <strong>{h.topic}</strong> {problem ? problem : "registered"}
+                  <strong>{h.topic}</strong> {problem ? problem : label}
                 </li>
               );
             })}
