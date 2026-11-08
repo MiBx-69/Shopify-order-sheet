@@ -5,18 +5,37 @@ import { deleteOrder, fetchOrder, upsertOrder } from "@/lib/sync";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+function checkSecret(raw: string, header: string, secret: string): boolean {
+  try {
+    const digest = crypto.createHmac("sha256", secret.trim()).update(raw, "utf8").digest("base64");
+    const a = Buffer.from(digest);
+    const b = Buffer.from(header.trim());
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
+}
+
 function validHmac(raw: string, header: string | null): boolean {
-  const secret = process.env.SHOPIFY_WEBHOOK_SECRET;
-  if (!secret || !header) return false;
-  const digest = crypto.createHmac("sha256", secret).update(raw, "utf8").digest("base64");
-  const a = Buffer.from(digest);
-  const b = Buffer.from(header);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+  if (!header) return false;
+  // Accepts the app's Client Secret (for API-registered webhooks)
+  // or the Webhook Signing Secret from Shopify notifications settings
+  const secrets = [
+    process.env.SHOPIFY_CLIENT_SECRET,
+    process.env.SHOPIFY_WEBHOOK_SECRET,
+    process.env.SHOPIFY_ADMIN_TOKEN,
+  ].filter(Boolean) as string[];
+
+  if (!secrets.length) return false;
+  return secrets.some((sec) => checkSecret(raw, header, sec));
 }
 
 export async function POST(req: NextRequest) {
   const raw = await req.text();
-  if (!validHmac(raw, req.headers.get("x-shopify-hmac-sha256"))) {
+  const hmac = req.headers.get("x-shopify-hmac-sha256");
+
+  if (!validHmac(raw, hmac)) {
+    console.error("Shopify webhook rejected: Invalid signature.");
     return new NextResponse("Invalid signature", { status: 401 });
   }
 

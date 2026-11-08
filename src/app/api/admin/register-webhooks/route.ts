@@ -8,6 +8,42 @@ export const dynamic = "force-dynamic";
 
 const TOPICS = ["ORDERS_CREATE", "ORDERS_UPDATED", "ORDERS_EDITED", "ORDERS_CANCELLED", "ORDERS_DELETE"];
 
+const GET_WEBHOOKS = `
+  query GetWebhooks {
+    webhookSubscriptions(first: 50) {
+      edges {
+        node {
+          id
+          topic
+          endpoint {
+            ... on WebhookHttpEndpoint {
+              callbackUrl
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
+const WEBHOOK_DELETE = `
+  mutation WebhookDelete($id: ID!) {
+    webhookSubscriptionDelete(id: $id) {
+      deletedWebhookSubscriptionId
+      userErrors {
+        field
+        message
+      }
+    }
+  }
+`;
+
+type WebhookNode = {
+  id: string;
+  topic: string;
+  endpoint: { callbackUrl?: string };
+};
+
 /** POST (admin only). Registers the order webhooks that point at /api/webhooks/shopify. */
 export async function POST(req: NextRequest) {
   const auth = await requireRole("admin");
@@ -20,18 +56,54 @@ export async function POST(req: NextRequest) {
   const url = `${base}/api/webhooks/shopify`;
   const results: unknown[] = [];
 
-  for (const topic of TOPICS) {
-    try {
-      const data = await shopifyGraphQL<{
-        webhookSubscriptionCreate: {
-          webhookSubscription: { id: string; topic: string } | null;
-          userErrors: { field: string[]; message: string }[];
-        };
-      }>(WEBHOOK_CREATE, { topic, url });
-      results.push({ topic, ...data.webhookSubscriptionCreate });
-    } catch (e) {
-      results.push({ topic, error: (e as Error).message });
+  try {
+    // 1. Fetch existing app webhooks to prevent duplicate or conflicting registrations
+    const existingData = await shopifyGraphQL<{
+      webhookSubscriptions: { edges: { node: WebhookNode }[] };
+    }>(GET_WEBHOOKS);
+
+    const existingList = existingData?.webhookSubscriptions?.edges?.map((e) => e.node) ?? [];
+
+    for (const topic of TOPICS) {
+      const match = existingList.find((w) => w.topic === topic);
+
+      // If already registered to the exact same URL, it is already active
+      if (match && match.endpoint?.callbackUrl === url) {
+        results.push({
+          topic,
+          active: true,
+          webhookSubscription: { id: match.id, topic },
+          userErrors: [],
+        });
+        continue;
+      }
+
+      // If registered to an old/different URL, delete the old one first
+      if (match) {
+        try {
+          await shopifyGraphQL(WEBHOOK_DELETE, { id: match.id });
+        } catch {
+          /* ignore delete error and continue to create */
+        }
+      }
+
+      // Create subscription for the new URL
+      try {
+        const data = await shopifyGraphQL<{
+          webhookSubscriptionCreate: {
+            webhookSubscription: { id: string; topic: string } | null;
+            userErrors: { field: string[]; message: string }[];
+          };
+        }>(WEBHOOK_CREATE, { topic, url });
+
+        results.push({ topic, ...data.webhookSubscriptionCreate });
+      } catch (e) {
+        results.push({ topic, error: (e as Error).message });
+      }
     }
+
+    return NextResponse.json({ callbackUrl: url, results });
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
   }
-  return NextResponse.json({ callbackUrl: url, results });
 }
