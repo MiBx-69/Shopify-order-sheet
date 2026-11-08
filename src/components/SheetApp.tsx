@@ -125,7 +125,7 @@ export default function SheetApp({ user }: { user: { name: string; email: string
     return () => clearTimeout(t);
   }, [q]);
 
-  // "/" jumps to search, like most sheet and admin tools.
+  // "/" jumps to search
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;
@@ -269,7 +269,7 @@ export default function SheetApp({ user }: { user: { name: string; email: string
   const copy = useCallback(
     (value: string | null) => {
       if (!value) return;
-      navigator.clipboard?.writeText(value).then(() => notify(`Copied ${value}`));
+      navigator.clipboard?.writeText(value).then(() => notify(`Copied: ${value}`));
     },
     [notify]
   );
@@ -352,53 +352,120 @@ export default function SheetApp({ user }: { user: { name: string; email: string
   const firstRow = (page - 1) * PAGE_SIZE;
   const exportHref = `/api/export?${buildParams()}`;
 
+  const userInitials = (user.name || user.email)
+    .split(" ")
+    .map((n) => n[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
   return (
     <main className="shell">
+      {/* ── Topbar ── */}
       <header className="topbar">
         <div className="topbar-left">
-          <h1>Order sheet</h1>
+          <div className="brand-group">
+            <div className="brand-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2" />
+                <path d="M3 9h18" />
+                <path d="M3 15h18" />
+                <path d="M9 3v18" />
+              </svg>
+            </div>
+            <h1>Order Sheet</h1>
+          </div>
+
           <div className="tabs" role="tablist" aria-label="View">
-            <button role="tab" aria-selected={view === "orders"} className={view === "orders" ? "tab on" : "tab"} onClick={() => setView("orders")}>
+            <button
+              role="tab"
+              aria-selected={view === "orders"}
+              className={view === "orders" ? "tab on" : "tab"}
+              onClick={() => setView("orders")}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="8" y1="6" x2="21" y2="6" />
+                <line x1="8" y1="12" x2="21" y2="12" />
+                <line x1="8" y1="18" x2="21" y2="18" />
+                <line x1="3" y1="6" x2="3.01" y2="6" />
+                <line x1="3" y1="12" x2="3.01" y2="12" />
+                <line x1="3" y1="18" x2="3.01" y2="18" />
+              </svg>
               Orders
             </button>
-            <button role="tab" aria-selected={view === "summary"} className={view === "summary" ? "tab on" : "tab"} onClick={() => setView("summary")}>
+            <button
+              role="tab"
+              aria-selected={view === "summary"}
+              className={view === "summary" ? "tab on" : "tab"}
+              onClick={() => setView("summary")}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="3" width="7" height="7" />
+                <rect x="14" y="3" width="7" height="7" />
+                <rect x="14" y="14" width="7" height="7" />
+                <rect x="3" y="14" width="7" height="7" />
+              </svg>
               Product summary
             </button>
           </div>
         </div>
+
         <div className="sync">
           {syncMsg && <span className="sync-msg">{syncMsg}</span>}
           {isAdmin && (
             <>
-              <button className="btn small" onClick={runSync} disabled={syncing}>
+              <button className="btn small secondary" onClick={runSync} disabled={syncing} title="Fetch new and edited orders from Shopify">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ animation: syncing ? "spin 1s linear infinite" : "none" }}>
+                  <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
+                </svg>
                 {syncing ? "Syncing…" : "Sync from Shopify"}
               </button>
-              <Link className="btn small linkbtn" href="/admin">
+              <Link className="btn small secondary" href="/admin" title="Manage team and settings">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
                 Team
               </Link>
             </>
           )}
-          <span className="who" title={user.email}>
-            {user.name} <em>{user.role === "viewer" ? "view only" : user.role}</em>
-          </span>
-          <button className="btn small" onClick={signOut}>
+
+          <div className="user-badge" title={user.email}>
+            <span className="user-avatar">{userInitials}</span>
+            <span>{user.name}</span>
+            <span className={`role-tag ${user.role}`}>{user.role}</span>
+          </div>
+
+          <button className="btn small secondary" onClick={signOut} title="Sign out of account">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
             Sign out
           </button>
         </div>
       </header>
 
+      {/* ── Toolbar & Filters ── */}
       <section className="controls" aria-label="Search and filters">
-        <label className="search">
-          <span className="sr-only">Search orders</span>
+        <div className="search">
+          <svg className="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
           <input
             ref={searchRef}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search order ID, product, size, customer or note. Press / to focus"
+            placeholder="Search order ID, product name, size, customer or note..."
             autoComplete="off"
             spellCheck={false}
           />
-        </label>
+          <span className="search-kbd">/</span>
+        </div>
 
         <div className="segmented" role="group" aria-label="Order type">
           {FILTERS.map((f) => (
@@ -416,62 +483,82 @@ export default function SheetApp({ user }: { user: { name: string; email: string
           ))}
         </div>
 
-        <label className="field">
-          <span>Status</span>
-          <select value={status} onChange={(e) => (setStatus(e.target.value), setPage(1))}>
-            <option value="">Any</option>
-            {STATUSES.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="filter-group">
+          <label className="field">
+            <span>Status</span>
+            <select value={status} onChange={(e) => (setStatus(e.target.value), setPage(1))}>
+              <option value="">Any</option>
+              {STATUSES.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </label>
 
-        <label className="field">
-          <span>Size</span>
-          <select value={size} onChange={(e) => (setSize(e.target.value), setPage(1))}>
-            <option value="">Any</option>
-            {sizes.map((s) => (
-              <option key={s.size} value={s.size}>
-                {s.size} ({s.lines})
-              </option>
-            ))}
-          </select>
-        </label>
+          <label className="field">
+            <span>Size</span>
+            <select value={size} onChange={(e) => (setSize(e.target.value), setPage(1))}>
+              <option value="">Any</option>
+              {sizes.map((s) => (
+                <option key={s.size} value={s.size}>
+                  {s.size} ({s.lines})
+                </option>
+              ))}
+            </select>
+          </label>
 
-        <label className="field">
-          <span>From</span>
-          <input type="date" value={from} onChange={(e) => (setFrom(e.target.value), setPage(1))} />
-        </label>
-        <label className="field">
-          <span>To</span>
-          <input type="date" value={to} onChange={(e) => (setTo(e.target.value), setPage(1))} />
-        </label>
+          <label className="field">
+            <span>From</span>
+            <input type="date" value={from} onChange={(e) => (setFrom(e.target.value), setPage(1))} />
+          </label>
 
-        {hasFilters && (
-          <button className="link" onClick={clearAll}>
-            Clear filters
-          </button>
-        )}
-        {view === "orders" && (
-          <a className="btn small linkbtn export" href={exportHref} download>
-            Export CSV
-          </a>
-        )}
+          <label className="field">
+            <span>To</span>
+            <input type="date" value={to} onChange={(e) => (setTo(e.target.value), setPage(1))} />
+          </label>
+        </div>
+
+        <div className="controls-actions">
+          {hasFilters && (
+            <button className="link" onClick={clearAll} title="Reset all search and filters">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+              Clear filters
+            </button>
+          )}
+
+          {view === "orders" && (
+            <a className="btn small export" href={exportHref} download title="Export currently filtered rows to CSV">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              Export CSV
+            </a>
+          )}
+        </div>
       </section>
 
+      {/* ── Main View Content ── */}
       {view === "summary" ? (
         <>
           <SummaryPivot rows={summary} loading={loading} />
-          {error && <div className="state error"><p>Could not load the summary: {error}</p></div>}
+          {error && (
+            <div className="state error">
+              <p>Could not load summary: {error}</p>
+            </div>
+          )}
         </>
       ) : (
         <div className="sheet-wrap" aria-busy={loading}>
           <table className="sheet">
             <thead>
               <tr>
-                <th className="gutter" aria-label="Row" />
+                <th className="gutter" aria-label="Row index">#</th>
                 {COLUMNS.map((c) => (
                   <th
                     key={c.label}
@@ -494,31 +581,49 @@ export default function SheetApp({ user }: { user: { name: string; email: string
               {rows.map((r, i) => {
                 const sameOrder = i > 0 && rows[i - 1].order_id === r.order_id;
                 const isEditing = editing?.orderId === r.order_id && !sameOrder;
+
                 return (
                   <tr
                     key={r.shopify_line_id}
                     className={`${sameOrder ? "" : "group-start"}${fresh.has(r.shopify_line_id) ? " fresh" : ""}`}
                   >
                     <td className="gutter">{firstRow + i + 1}</td>
+
+                    {/* Order ID */}
                     <td
                       className={sameOrder ? "col-order repeat" : "col-order"}
                       onClick={() => copy(r.order_name)}
-                      title="Click to copy"
+                      title="Click to copy order ID"
                     >
                       <Highlight text={r.order_name} terms={terms} />
                     </td>
-                    <td className="col-product" onClick={() => copy(r.product_name)} title="Click to copy">
+
+                    {/* Product Name (Full width & readable) */}
+                    <td
+                      className="col-product"
+                      onClick={() => copy(r.product_name)}
+                      title={r.product_name || undefined}
+                    >
                       <Highlight text={r.product_name} terms={terms} />
                     </td>
+
+                    {/* Size */}
                     <td className="col-size">
-                      <Highlight text={r.size} terms={terms} />
+                      {r.size ? <span><Highlight text={r.size} terms={terms} /></span> : "—"}
                     </td>
+
+                    {/* Quantity */}
                     <td className="col-qty">{r.quantity}</td>
-                    <td className="col-customer">
+
+                    {/* Customer */}
+                    <td className="col-customer" title={r.customer_name || undefined}>
                       <Highlight text={r.customer_name} terms={terms} />
                     </td>
+
+                    {/* Date */}
                     <td className="col-date">{formatDate(r.ordered_at)}</td>
 
+                    {/* Status */}
                     <td className="col-status">
                       {sameOrder ? null : canEdit ? (
                         <select
@@ -539,24 +644,25 @@ export default function SheetApp({ user }: { user: { name: string; email: string
                       )}
                     </td>
 
+                    {/* Note */}
                     <td
                       className={`col-note${canEdit && !sameOrder ? " editable" : ""}`}
                       title={r.note ?? undefined}
                       onClick={() => {
-                        if (canEdit && !sameOrder && !isEditing) setEditing({ orderId: r.order_id, value: r.note ?? "" });
+                        if (canEdit && !sameOrder && !isEditing) {
+                          setEditing({ orderId: r.order_id, value: r.note ?? "" });
+                        }
                       }}
                     >
                       {sameOrder ? null : isEditing ? (
                         <input
                           className="note-input"
                           autoFocus
-                          maxLength={1000}
-                          value={editing!.value}
-                          aria-label={`Note for ${r.order_name}`}
+                          value={editing.value}
                           onChange={(e) => setEditing({ orderId: r.order_id, value: e.target.value })}
                           onBlur={() => commitNote(r)}
                           onKeyDown={(e) => {
-                            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                            if (e.key === "Enter") commitNote(r);
                             if (e.key === "Escape") {
                               cancelEdit.current = true;
                               setEditing(null);
@@ -564,12 +670,13 @@ export default function SheetApp({ user }: { user: { name: string; email: string
                           }}
                         />
                       ) : r.note ? (
-                        <Highlight text={r.note} terms={terms} />
+                        <span>{r.note}</span>
                       ) : canEdit ? (
-                        <span className="add-note">Add note</span>
+                        <span className="note-placeholder">+ Add note</span>
                       ) : null}
                     </td>
 
+                    {/* Type Tags */}
                     <td className="col-tags">
                       {r.from_draft_order && <span className="tag draft">Draft</span>}
                       {r.is_custom_item && <span className="tag custom">Custom</span>}
@@ -583,20 +690,21 @@ export default function SheetApp({ user }: { user: { name: string; email: string
 
           {!loading && !error && rows.length === 0 && (
             <div className="state">
-              <p>{hasFilters ? "No rows match these filters." : "No orders in the sheet yet."}</p>
+              <p>{hasFilters ? "No orders match the selected filters." : "No orders found in the sheet yet."}</p>
               {hasFilters ? (
-                <button className="btn" onClick={clearAll}>
-                  Clear filters
+                <button className="btn small secondary" onClick={clearAll}>
+                  Clear all filters
                 </button>
               ) : isAdmin ? (
-                <button className="btn" onClick={runSync} disabled={syncing}>
+                <button className="btn small" onClick={runSync} disabled={syncing}>
                   Sync from Shopify
                 </button>
               ) : (
-                <p className="hint">An admin needs to run the first sync.</p>
+                <p className="hint">An admin can run the first sync from the header button.</p>
               )}
             </div>
           )}
+
           {error && (
             <div className="state error">
               <p>Could not load rows: {error}</p>
@@ -606,37 +714,48 @@ export default function SheetApp({ user }: { user: { name: string; email: string
         </div>
       )}
 
+      {/* ── Statusbar ── */}
       <footer className="statusbar">
-        <span className="status-left">
-          <span className={`live live-${live}`} title="Realtime connection">
-            <i /> {live === "live" ? "Live" : live === "connecting" ? "Connecting" : "Offline"}
+        <div className="status-left">
+          <span className={`live live-${live}`} title="Supabase Realtime WebSocket Connection">
+            <i /> {live === "live" ? "Live updates active" : live === "connecting" ? "Connecting..." : "Offline"}
           </span>
           {view === "orders" ? (
             <span>
-              {total.toLocaleString()} {total === 1 ? "row" : "rows"}
-              {loading ? " · loading" : ""}
+              <strong>{total.toLocaleString()}</strong> {total === 1 ? "line item" : "line items"}
+              {loading ? " · Loading..." : ""}
             </span>
           ) : (
-            <span>Cancelled orders are not counted</span>
+            <span>Cancelled orders are automatically excluded</span>
           )}
-        </span>
+        </div>
+
         {view === "orders" && (
-          <span className="pager">
-            <button className="btn small" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+          <div className="pager">
+            <button className="btn small secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
               Previous
             </button>
             <span>
               Page {page} of {pages}
             </span>
-            <button className="btn small" disabled={page >= pages} onClick={() => setPage(page + 1)}>
+            <button className="btn small secondary" disabled={page >= pages} onClick={() => setPage(page + 1)}>
               Next
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
             </button>
-          </span>
+          </div>
         )}
       </footer>
 
       {toast && (
         <div className="toast" role="status">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
           {toast}
         </div>
       )}

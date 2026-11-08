@@ -66,18 +66,33 @@ export default function AdminApp() {
     <main className="shell admin">
       <header className="topbar">
         <div className="topbar-left">
-          <h1>Team and setup</h1>
+          <div className="brand-group">
+            <div className="brand-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+            </div>
+            <h1>Team & System Settings</h1>
+          </div>
         </div>
-        <Link className="btn small linkbtn" href="/">
-          Back to sheet
+
+        <Link className="btn small secondary" href="/">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+          Back to Sheet
         </Link>
       </header>
 
       {err && <p className="form-error" role="alert">{err}</p>}
       {msg && <p className="form-ok" role="status">{msg}</p>}
 
+      {/* People Section */}
       <section className="panel">
-        <h2>People</h2>
+        <h2>Team Members</h2>
         <div className="sheet-wrap flat">
           <table className="sheet users">
             <thead>
@@ -85,17 +100,20 @@ export default function AdminApp() {
                 <th className="col-customer"><span className="th-static">Name</span></th>
                 <th className="col-product"><span className="th-static">Email</span></th>
                 <th className="col-status"><span className="th-static">Role</span></th>
-                <th className="col-status"><span className="th-static">Access</span></th>
+                <th className="col-status"><span className="th-static">Access Status</span></th>
                 <th className="col-note"><span className="th-static">Password</span></th>
               </tr>
             </thead>
             <tbody>
               {users.map((u) => (
                 <tr key={u.id} className={u.active ? "" : "inactive"}>
-                  <td className="col-customer">{u.full_name || "—"}</td>
+                  <td className="col-customer">
+                    <strong>{u.full_name || "—"}</strong>
+                  </td>
                   <td className="col-product">{u.email}</td>
                   <td className="col-status">
                     <select
+                      className="pill s-packed"
                       value={u.role}
                       disabled={u.id === meId}
                       aria-label={`Role for ${u.email}`}
@@ -108,24 +126,32 @@ export default function AdminApp() {
                   </td>
                   <td className="col-status">
                     {u.id === meId ? (
-                      <span className="muted">You</span>
+                      <span className="role-tag admin">You (Current)</span>
                     ) : (
                       <button className="link" onClick={() => call("PATCH", { id: u.id, active: !u.active })}>
-                        {u.active ? "Turn off" : "Turn on"}
+                        {u.active ? "Deactivate" : "Activate"}
                       </button>
                     )}
                   </td>
                   <td className="col-note">
                     {pwFor === u.id ? (
-                      <span className="inline-form">
-                        <input type="password" value={pw} minLength={10} placeholder="New password" onChange={(e) => setPw(e.target.value)} />
+                      <span style={{ display: "inline-flex", gap: "6px", alignItems: "center" }}>
+                        <input
+                          type="password"
+                          className="note-input"
+                          style={{ width: "130px" }}
+                          value={pw}
+                          minLength={10}
+                          placeholder="New password"
+                          onChange={(e) => setPw(e.target.value)}
+                        />
                         <button
                           className="btn small"
                           onClick={async () => {
                             if (await call("PATCH", { id: u.id, password: pw })) {
                               setPwFor(null);
                               setPw("");
-                              setMsg("Password changed.");
+                              setMsg("Password changed successfully.");
                             }
                           }}
                         >
@@ -134,7 +160,7 @@ export default function AdminApp() {
                       </span>
                     ) : (
                       <button className="link" onClick={() => (setPwFor(u.id), setPw(""))}>
-                        Set new password
+                        Reset password
                       </button>
                     )}
                   </td>
@@ -145,49 +171,72 @@ export default function AdminApp() {
         </div>
       </section>
 
+      {/* Add a person */}
       <section className="panel">
-        <h2>Add a person</h2>
+        <h2>Add Team Member</h2>
         <form className="add-form" onSubmit={create}>
-          <label className="field"><span>Name</span>
-            <input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
+          <label className="field" style={{ minWidth: "160px" }}>
+            <span>Full Name</span>
+            <input value={form.full_name} placeholder="e.g. Arif Hossain" onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
           </label>
-          <label className="field"><span>Email</span>
-            <input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+          <label className="field" style={{ minWidth: "200px" }}>
+            <span>Email</span>
+            <input type="email" required placeholder="user@example.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           </label>
-          <label className="field"><span>Role</span>
+          <label className="field">
+            <span>Role</span>
             <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
               {Object.entries(ROLE_LABEL).map(([id, label]) => (
                 <option key={id} value={id}>{label}</option>
               ))}
             </select>
           </label>
-          <label className="field"><span>Password (10+ characters)</span>
-            <input type="password" minLength={10} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+          <label className="field" style={{ minWidth: "180px" }}>
+            <span>Password (10+ chars)</span>
+            <input type="password" minLength={10} placeholder="Password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
           </label>
-          <button className="btn">Add person</button>
+          <button className="btn">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            Add Member
+          </button>
         </form>
         <p className="hint">
-          Admin can do everything. Staff can change status and notes. View only can search, filter and export.
-          If the email already has a Supabase account, leave the password empty to give that account access.
+          <strong>Permissions:</strong> Admin has full access. Staff can view, search, export, and edit status/notes. View only is read-only.
         </p>
       </section>
 
+      {/* Shopify Webhooks */}
       <section className="panel">
-        <h2>Shopify live updates</h2>
-        <p className="hint">Registers the order webhooks for this site. Run it once after deploying, and again if you change the site address.</p>
-        <button className="btn" onClick={registerHooks} disabled={hooksBusy}>
-          {hooksBusy ? "Registering…" : "Register Shopify webhooks"}
-        </button>
+        <h2>Shopify Live Updates (Webhooks)</h2>
+        <p className="hint">
+          Subscribes to store order events. Ensures new orders and edits sync to your database instantaneously.
+        </p>
+        <div style={{ marginTop: "14px" }}>
+          <button className="btn small secondary" onClick={registerHooks} disabled={hooksBusy}>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
+            </svg>
+            {hooksBusy ? "Checking Webhooks…" : "Check / Register Webhooks"}
+          </button>
+        </div>
+
         {hooks && (
           <ul className="hook-list">
             {hooks.map((h) => {
               const rawProblem = h.error || h.userErrors?.map((x) => x.message).join("; ");
               const isAlreadyRegistered = rawProblem && /already been taken/i.test(rawProblem);
               const problem = isAlreadyRegistered ? null : rawProblem;
-              const label = isAlreadyRegistered ? "active (already registered)" : "registered";
+              const label = isAlreadyRegistered ? "Active (already registered)" : "Registered & Active";
+
               return (
                 <li key={h.topic} className={problem ? "bad" : "good"}>
-                  <strong>{h.topic}</strong> {problem ? problem : label}
+                  <span>
+                    <strong>{h.topic}</strong>
+                  </span>
+                  <span>{problem ? problem : `✓ ${label}`}</span>
                 </li>
               );
             })}

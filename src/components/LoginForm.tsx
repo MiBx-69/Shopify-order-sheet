@@ -9,7 +9,7 @@ export default function LoginForm({ denied }: { denied: boolean }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(
-    denied ? "This account does not have access to the sheet. Sign in with another account or ask an admin." : ""
+    denied ? "This account does not have access to the order sheet. Please sign in with an authorized account or contact your administrator." : ""
   );
   const [busy, setBusy] = useState(false);
 
@@ -30,18 +30,55 @@ export default function LoginForm({ denied }: { denied: boolean }) {
   return (
     <main className="login">
       <form className="login-card" onSubmit={submit}>
-        <h1>Order sheet</h1>
-        <p className="muted">Sign in to see orders.</p>
+        <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "4px" }}>
+          <div className="brand-icon" style={{ width: "38px", height: "38px" }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <path d="M3 9h18" />
+              <path d="M3 15h18" />
+              <path d="M9 3v18" />
+            </svg>
+          </div>
+          <div>
+            <h1>Order Sheet</h1>
+            <p className="muted" style={{ margin: 0 }}>Sign in to access your store orders</p>
+          </div>
+        </div>
+
         <label className="field wide">
-          <span>Email</span>
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required autoFocus />
+          <span>Email Address</span>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="name@company.com"
+            autoComplete="username"
+            required
+            autoFocus
+          />
         </label>
+
         <label className="field wide">
           <span>Password</span>
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="••••••••••••"
+            autoComplete="current-password"
+            required
+          />
         </label>
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="btn full" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
+
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+
+        <button className="btn full" disabled={busy}>
+          {busy ? "Signing in…" : "Sign In"}
+        </button>
       </form>
     </main>
   );

@@ -43,11 +43,21 @@ export default function SummaryPivot({ rows, loading }: { rows: SummaryRow[]; lo
   return (
     <div className="sheet-wrap" aria-busy={loading}>
       <div className="pivot-bar">
-        <span>
-          <strong>{grand.toLocaleString()}</strong> pieces across <strong>{products.length.toLocaleString()}</strong>{" "}
-          {products.length === 1 ? "product" : "products"}
-        </span>
-        <button className="btn small" onClick={exportCsv} disabled={!rows.length}>
+        <div className="pivot-stats">
+          <span className="pivot-stat-item">
+            Total Pieces: <span className="pivot-stat-badge">{grand.toLocaleString()}</span>
+          </span>
+          <span className="pivot-stat-item">
+            Products: <span className="pivot-stat-badge">{products.length.toLocaleString()}</span>
+          </span>
+        </div>
+
+        <button className="btn small export" onClick={exportCsv} disabled={!rows.length}>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
           Export summary CSV
         </button>
       </div>
@@ -56,10 +66,10 @@ export default function SummaryPivot({ rows, loading }: { rows: SummaryRow[]; lo
         <table className={loading ? "sheet pivot dim" : "sheet pivot"}>
           <thead>
             <tr>
-              <th className="gutter" aria-label="Row" />
+              <th className="gutter" aria-label="Row index">#</th>
               <th className="col-product">
                 <button onClick={() => setBy("name")}>
-                  Product<span className="arrow">{by === "name" ? "▲" : ""}</span>
+                  Product name <span className="arrow">{by === "name" ? "▲" : ""}</span>
                 </button>
               </th>
               {sizes.map((s) => (
@@ -69,7 +79,7 @@ export default function SummaryPivot({ rows, loading }: { rows: SummaryRow[]; lo
               ))}
               <th className="col-cell total">
                 <button onClick={() => setBy("total")}>
-                  Total<span className="arrow">{by === "total" ? "▼" : ""}</span>
+                  Total <span className="arrow">{by === "total" ? "▼" : ""}</span>
                 </button>
               </th>
             </tr>
@@ -81,7 +91,7 @@ export default function SummaryPivot({ rows, loading }: { rows: SummaryRow[]; lo
                 <td className="col-product">{p.name}</td>
                 {sizes.map((s) => (
                   <td key={s} className="col-cell">
-                    {p.cells[s] ?? ""}
+                    {p.cells[s] ? <strong>{p.cells[s]}</strong> : "—"}
                   </td>
                 ))}
                 <td className="col-cell total">{p.total}</td>
@@ -91,10 +101,10 @@ export default function SummaryPivot({ rows, loading }: { rows: SummaryRow[]; lo
           <tfoot>
             <tr>
               <td className="gutter" />
-              <td className="col-product">Total</td>
+              <td className="col-product">Grand Total</td>
               {sizes.map((s) => (
                 <td key={s} className="col-cell">
-                  {colTotals[s] ?? ""}
+                  {colTotals[s] ?? "—"}
                 </td>
               ))}
               <td className="col-cell total">{grand}</td>
@@ -105,8 +115,8 @@ export default function SummaryPivot({ rows, loading }: { rows: SummaryRow[]; lo
 
       {!loading && rows.length === 0 && (
         <div className="state">
-          <p>Nothing to total for these filters.</p>
-          <p className="hint">The summary skips cancelled orders.</p>
+          <p>No products to summarize with current filters.</p>
+          <p className="hint">Note: Cancelled orders are automatically excluded from the product summary.</p>
         </div>
       )}
     </div>
