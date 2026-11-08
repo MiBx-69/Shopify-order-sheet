@@ -4,7 +4,7 @@ export type GqlLineItem = {
   variantTitle: string | null;
   quantity: number;
   currentQuantity: number;
-  custom: boolean;
+  custom?: boolean;
   variant: { id: string; selectedOptions: { name: string; value: string }[] } | null;
   customAttributes: { key: string; value: string | null }[];
 };
@@ -85,7 +85,7 @@ export function mapOrder(order: GqlOrder): OrderLineRow[] {
       variant_title: li.variantTitle,
       size: deriveSize(li),
       quantity: qty,
-      is_custom_item: li.custom || li.variant === null,
+      is_custom_item: Boolean(li.custom) || li.variant === null,
       from_draft_order: isDraft,
       source_name: order.sourceName,
       customer_name: order.customer?.displayName ?? null,

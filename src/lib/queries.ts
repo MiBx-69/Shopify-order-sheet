@@ -9,7 +9,6 @@ const LINE_FIELDS = `
   variantTitle
   quantity
   currentQuantity
-  custom
   variant { id selectedOptions { name value } }
   customAttributes { key value }
 `;
