@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { createSupabaseBrowser } from "@/lib/supabase/browser";
 import { STATUSES, statusLabel } from "@/lib/status";
 import SummaryPivot, { SummaryRow } from "./SummaryPivot";
+import Logo from "./Logo";
 
 type Role = "admin" | "staff" | "viewer";
 
@@ -365,15 +366,7 @@ export default function SheetApp({ user }: { user: { name: string; email: string
       <header className="topbar">
         <div className="topbar-left">
           <div className="brand-group">
-            <div className="brand-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="3" y="3" width="18" height="18" rx="2" />
-                <path d="M3 9h18" />
-                <path d="M3 15h18" />
-                <path d="M9 3v18" />
-              </svg>
-            </div>
-            <h1>Order Sheet</h1>
+            <Logo size={32} showText subtitle="Order Sheet" />
           </div>
 
           <div className="tabs" role="tablist" aria-label="View">

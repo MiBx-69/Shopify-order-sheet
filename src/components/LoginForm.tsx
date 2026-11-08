@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowser } from "@/lib/supabase/browser";
+import Logo from "./Logo";
 
 export default function LoginForm({ denied }: { denied: boolean }) {
   const router = useRouter();
@@ -30,19 +31,8 @@ export default function LoginForm({ denied }: { denied: boolean }) {
   return (
     <main className="login">
       <form className="login-card" onSubmit={submit}>
-        <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "4px" }}>
-          <div className="brand-icon" style={{ width: "38px", height: "38px" }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="3" width="18" height="18" rx="2" />
-              <path d="M3 9h18" />
-              <path d="M3 15h18" />
-              <path d="M9 3v18" />
-            </svg>
-          </div>
-          <div>
-            <h1>Order Sheet</h1>
-            <p className="muted" style={{ margin: 0 }}>Sign in to access your store orders</p>
-          </div>
+        <div style={{ marginBottom: "8px" }}>
+          <Logo size={44} showText subtitle="Sign in to access your store orders" />
         </div>
 
         <label className="field wide">
