@@ -13,7 +13,10 @@ export async function POST(req: NextRequest) {
   const auth = await requireRole("admin");
   if (!auth.ok) return auth.response;
 
-  const base = (process.env.APP_URL || req.nextUrl.origin).replace(/\/$/, "");
+  let base = (process.env.APP_URL || req.nextUrl.origin).trim().replace(/\/$/, "");
+  if (!/^https?:\/\//i.test(base)) {
+    base = `https://${base}`;
+  }
   const url = `${base}/api/webhooks/shopify`;
   const results: unknown[] = [];
 
