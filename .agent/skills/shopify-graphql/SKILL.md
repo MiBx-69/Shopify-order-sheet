@@ -19,5 +19,6 @@ Files: `src/lib/shopify.ts` (client), `src/lib/queries.ts` (queries), `src/lib/m
 - Use `currentQuantity` for live quantity (excludes edits and refunds). Cancelled orders use `quantity`.
 - Size order of precedence: variant option named like "size", line item property named like "size", `variantTitle`, then parsed from the title (`parseSizeFromTitle`).
 - Auth: `SHOPIFY_ADMIN_TOKEN`, or client credentials (`SHOPIFY_CLIENT_ID` + `SHOPIFY_CLIENT_SECRET`).
+- Scopes required: `read_orders`, `read_draft_orders`, `read_products` (for variant & sizes), `read_customers` (for customer name).
 - API version comes from `SHOPIFY_API_VERSION`. If Shopify says the version is unsupported, bump it.
 - `read_orders` only returns the last 60 days. `read_all_orders` is needed for full history.

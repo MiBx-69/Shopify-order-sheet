@@ -18,7 +18,7 @@ Shopify no longer lets you create new legacy custom apps from the store admin in
 ### Path A: Dev Dashboard app (recommended)
 
 1. Go to the Shopify Dev Dashboard, create an app, install it on your store.
-2. Scopes: `read_orders`, `read_draft_orders`. Add `read_all_orders` if you need orders older than 60 days (it needs approval from Shopify).
+2. Scopes: `read_orders`, `read_draft_orders`, `read_products`, `read_customers`. Add `read_all_orders` if you need orders older than 60 days (it needs approval from Shopify).
 3. Copy the **Client ID** and **Client secret** into `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET`.
    Leave `SHOPIFY_ADMIN_TOKEN` empty. The app fetches a token itself and refreshes it.
 4. Set `SHOPIFY_WEBHOOK_SECRET` to the same Client secret.
@@ -26,7 +26,7 @@ Shopify no longer lets you create new legacy custom apps from the store admin in
 ### Path B: Legacy custom app (if your store still has it)
 
 1. Settings > Apps and sales channels > Develop apps > Create an app.
-2. Configure Admin API scopes as above, install, reveal the Admin API access token (`shpat_...`).
+2. Configure Admin API scopes: `read_orders`, `read_draft_orders`, `read_products`, `read_customers` (and `read_all_orders` if available). Install, reveal the Admin API access token (`shpat_...`).
 3. Put it in `SHOPIFY_ADMIN_TOKEN`. Put the app's **API secret key** in `SHOPIFY_WEBHOOK_SECRET`.
 
 `SHOPIFY_STORE` is the `.myshopify.com` domain, for example `my-store.myshopify.com`.
