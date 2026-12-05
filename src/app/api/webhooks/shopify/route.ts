@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "node:crypto";
-import { deleteOrder, fetchOrder, upsertOrder } from "@/lib/sync";
+import { deleteOrder, fetchOrder, touchSyncState, upsertOrder } from "@/lib/sync";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,9 +40,16 @@ export async function POST(req: NextRequest) {
   }
 
   const topic = req.headers.get("x-shopify-topic") || "";
-  const payload = JSON.parse(raw) as { admin_graphql_api_id?: string; id?: number };
-  const gid = payload.admin_graphql_api_id || (payload.id ? `gid://shopify/Order/${payload.id}` : null);
-  if (!gid) return NextResponse.json({ ok: true, skipped: "no order id" });
+  const payload = JSON.parse(raw) as { admin_graphql_api_id?: string; id?: number; order_id?: number | string };
+
+  // orders/* payloads carry the order itself. refunds/*, fulfillments/* and fulfillment_events/*
+  // carry the order id in order_id, so a refund or a "delivered" event refreshes its order too.
+  const gid = topic.startsWith("orders/")
+    ? payload.admin_graphql_api_id || (payload.id ? `gid://shopify/Order/${payload.id}` : null)
+    : payload.order_id
+      ? `gid://shopify/Order/${payload.order_id}`
+      : null;
+  if (!gid) return NextResponse.json({ ok: true, skipped: "no order id", topic });
 
   try {
     if (topic === "orders/delete") {
@@ -52,6 +59,7 @@ export async function POST(req: NextRequest) {
       const order = await fetchOrder(gid);
       if (order) await upsertOrder(order);
     }
+    await touchSyncState("last_webhook", topic);
     return NextResponse.json({ ok: true, topic });
   } catch (e) {
     // 500 makes Shopify retry the delivery.

@@ -20,6 +20,30 @@ const ORDER_FIELDS = (lines: number) => `
   cancelledAt
   sourceName
   customer { displayName }
+  displayFinancialStatus
+  displayFulfillmentStatus
+  returnStatus
+  currencyCode
+  subtotalPriceSet { shopMoney { amount } }
+  totalPriceSet { shopMoney { amount } }
+  totalDiscountsSet { shopMoney { amount } }
+  totalRefundedSet { shopMoney { amount } }
+  discountCodes
+  discountApplications(first: 10) {
+    nodes {
+      __typename
+      value {
+        __typename
+        ... on MoneyV2 { amount }
+        ... on PricingPercentageValue { percentage }
+      }
+      ... on DiscountCodeApplication { code }
+      ... on ManualDiscountApplication { title description }
+      ... on AutomaticDiscountApplication { title }
+      ... on ScriptDiscountApplication { title }
+    }
+  }
+  fulfillments(first: 5) { status displayStatus deliveredAt }
   lineItems(first: ${lines}) {
     pageInfo { hasNextPage }
     nodes { ${LINE_FIELDS} }

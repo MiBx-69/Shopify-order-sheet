@@ -22,6 +22,8 @@ export async function GET(req: NextRequest) {
       p_size: f.size,
       p_from: f.from,
       p_to: f.to,
+      p_discount: f.discount,
+      p_state: f.state,
     };
 
     // PostgREST returns at most 1000 rows per request, so page through the result.

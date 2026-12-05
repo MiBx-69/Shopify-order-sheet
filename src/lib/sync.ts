@@ -1,13 +1,17 @@
 import { supabaseAdmin } from "./supabase/admin";
 import { shopifyGraphQL } from "./shopify";
 import { ORDERS_PAGE, ORDER_BY_ID } from "./queries";
-import { GqlOrder, mapOrder } from "./mapping";
+import { GqlOrder, mapOrder, mapOrderInfo } from "./mapping";
 
 /** Replace all lines of one order (handles edits, removed items, cancellations). */
 export async function upsertOrder(order: GqlOrder): Promise<number> {
   const sb = supabaseAdmin();
   const rows = mapOrder(order);
   const ids = rows.map((r) => r.shopify_line_id);
+
+  // Order level info first, so a realtime reload triggered by the lines already sees the discount and totals.
+  const { error: infoErr } = await sb.from("order_info").upsert(mapOrderInfo(order), { onConflict: "order_id" });
+  if (infoErr) throw new Error(`Supabase order_info upsert failed: ${infoErr.message}`);
 
   // Drop lines that no longer exist on this order.
   let del = sb.from("order_lines").delete().eq("order_id", order.id);
@@ -23,8 +27,22 @@ export async function upsertOrder(order: GqlOrder): Promise<number> {
 }
 
 export async function deleteOrder(orderGid: string) {
-  const { error } = await supabaseAdmin().from("order_lines").delete().eq("order_id", orderGid);
+  const sb = supabaseAdmin();
+  const { error } = await sb.from("order_lines").delete().eq("order_id", orderGid);
   if (error) throw new Error(`Supabase delete failed: ${error.message}`);
+  const { error: infoErr } = await sb.from("order_info").delete().eq("order_id", orderGid);
+  if (infoErr) throw new Error(`Supabase delete failed: ${infoErr.message}`);
+}
+
+/** Remembers when Shopify last reached us (shown in the sheet footer). Never throws. */
+export async function touchSyncState(key: string, value: string) {
+  try {
+    await supabaseAdmin()
+      .from("sync_state")
+      .upsert({ key, value: value.slice(0, 200), updated_at: new Date().toISOString() }, { onConflict: "key" });
+  } catch {
+    /* status info only */
+  }
 }
 
 export async function fetchOrder(orderGid: string): Promise<GqlOrder | null> {

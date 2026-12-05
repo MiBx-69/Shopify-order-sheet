@@ -8,6 +8,7 @@ Project: **Shopify Order Sheet**. Next.js 15 (App Router, TypeScript) + Supabase
 
 ## Rules
 - One order **line item = one row** in `order_lines`. Primary key is the Shopify line item GID.
+- Order-level money, discount kind (custom = yellow, real = red), reason and Shopify delivery live in `order_info`, written by the Shopify sync (`mapOrderInfo`). `delivery_state` is calculated in the `order_summary` view.
 - Status and note live in `order_meta` (one row per order). The Shopify sync must never write to it.
 - Browsers read through API routes. Every route starts with `requireRole(...)` from `src/lib/auth.ts`. Roles: viewer < staff < admin.
 - Server-only secrets: `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_KEY`), Shopify tokens. Never import `src/lib/supabase/admin.ts` or `src/lib/shopify.ts` in client components.
@@ -15,7 +16,7 @@ Project: **Shopify Order Sheet**. Next.js 15 (App Router, TypeScript) + Supabase
 - Shopify GraphQL cost limit is 1000 per query. Keep `PAGE_ORDERS` x `PAGE_LINES` small in `src/lib/queries.ts`.
 - Webhooks re-fetch the order through GraphQL before upserting. Do not trust the REST-shaped payload.
 - Draft order = `sourceName === "shopify_draft_order"`. Custom item = `lineItem.custom`.
-- Search, filters and sort are defined once in `src/lib/filters.ts` and shared by `/api/lines`, `/api/export` and `/api/summary`. Keep them in sync.
+- Search, filters and sort are defined once in `src/lib/filters.ts` and shared by `/api/lines`, `/api/export` and `/api/summary` (the `summarize_lines` function takes the same discount and state filters). Keep them in sync.
 - Schema changes go in `supabase/schema.sql`, written to be safe to re-run. If you add a column to `order_lines`, the `sheet_rows` view must be recreated.
 - The UI stays plain and sheet-like: grid lines, sticky header, dense rows. No card layouts, no decoration.
 

@@ -4,8 +4,10 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowser } from "@/lib/supabase/browser";
-import { STATUSES, statusLabel } from "@/lib/status";
+import { DELIVERY_STATES, DISCOUNT_FILTERS, STATUSES, deliveryLabel, discountLabel, statusLabel } from "@/lib/status";
+import { money, timeAgo } from "@/lib/format";
 import SummaryPivot, { SummaryRow } from "./SummaryPivot";
+import ReportView from "./ReportView";
 import Logo from "./Logo";
 
 type Role = "admin" | "staff" | "viewer";
@@ -26,9 +28,18 @@ type Row = {
   note: string | null;
   status_by: string | null;
   status_at: string | null;
+  discount_kind: "none" | "custom" | "real" | "both";
+  discount_total: number;
+  discount_reason: string | null;
+  discount_codes: string | null;
+  order_total: number;
+  currency: string | null;
+  delivery_state: string;
 };
 
-type SortKey = "order_number" | "product_name" | "size" | "quantity" | "customer_name" | "ordered_at" | "status";
+type SortKey =
+  | "order_number" | "product_name" | "size" | "quantity" | "customer_name" | "ordered_at"
+  | "status" | "delivery_state" | "order_total" | "discount_total";
 type Live = "connecting" | "live" | "offline";
 
 const PAGE_SIZE = 100;
@@ -48,6 +59,9 @@ const COLUMNS: { key: SortKey | null; label: string; cls: string }[] = [
   { key: "customer_name", label: "Customer", cls: "col-customer" },
   { key: "ordered_at", label: "Date", cls: "col-date" },
   { key: "status", label: "Status", cls: "col-status" },
+  { key: "delivery_state", label: "Delivery", cls: "col-delivery" },
+  { key: "order_total", label: "Total", cls: "col-total" },
+  { key: "discount_total", label: "Discount", cls: "col-discount" },
   { key: null, label: "Note", cls: "col-note" },
   { key: null, label: "Type", cls: "col-tags" },
 ];
@@ -81,12 +95,15 @@ export default function SheetApp({ user }: { user: { name: string; email: string
   const canEdit = user.role === "admin" || user.role === "staff";
   const isAdmin = user.role === "admin";
 
-  const [view, setView] = useState<"orders" | "summary">("orders");
+  const [view, setView] = useState<"orders" | "summary" | "report">("orders");
   const [q, setQ] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("all");
   const [status, setStatus] = useState("");
   const [size, setSize] = useState("");
+  const [discount, setDiscount] = useState("");
+  const [state, setState] = useState("");
+  const [health, setHealth] = useState<{ lastWebhook: { value: string; updated_at: string } | null } | null>(null);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [sort, setSort] = useState<SortKey>("order_number");
@@ -144,12 +161,25 @@ export default function SheetApp({ user }: { user: { name: string; email: string
       const params = new URLSearchParams({ q: debouncedQ, filter, sort, dir, ...extra });
       if (status) params.set("status", status);
       if (size) params.set("size", size);
+      if (discount) params.set("discount", discount);
+      if (state) params.set("state", state);
       if (from) params.set("from", new Date(`${from}T00:00:00`).toISOString());
       if (to) params.set("to", new Date(`${to}T23:59:59.999`).toISOString());
       return params;
     },
-    [debouncedQ, filter, sort, dir, status, size, from, to]
+    [debouncedQ, filter, sort, dir, status, size, discount, state, from, to]
   );
+
+  useEffect(() => {
+    const load = () =>
+      fetch("/api/health")
+        .then((r) => r.json())
+        .then((d) => !d.error && setHealth(d))
+        .catch(() => {});
+    load();
+    const t = setInterval(load, 30_000);
+    return () => clearInterval(t);
+  }, [reloadKey]);
 
   useEffect(() => {
     fetch("/api/sizes")
@@ -246,6 +276,7 @@ export default function SheetApp({ user }: { user: { name: string; email: string
           schedule();
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "order_meta" }, schedule)
+        .on("postgres_changes", { event: "*", schema: "public", table: "order_info" }, schedule)
         .subscribe((s) => {
           setLive(s === "SUBSCRIBED" ? "live" : "offline");
         });
@@ -342,6 +373,8 @@ export default function SheetApp({ user }: { user: { name: string; email: string
     setFilter("all");
     setStatus("");
     setSize("");
+    setDiscount("");
+    setState("");
     setFrom("");
     setTo("");
     setPage(1);
@@ -349,9 +382,9 @@ export default function SheetApp({ user }: { user: { name: string; email: string
 
   const terms = debouncedQ.toLowerCase().split(/\s+/).filter(Boolean);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const hasFilters = Boolean(q || size || status || from || to || filter !== "all");
+  const hasFilters = Boolean(q || size || status || discount || state || from || to || filter !== "all");
   const firstRow = (page - 1) * PAGE_SIZE;
-  const exportHref = `/api/export?${buildParams()}`;
+  const exportHref = (format: "csv" | "xlsx") => `/api/export?${buildParams({ format })}`;
 
   const userInitials = (user.name || user.email)
     .split(" ")
@@ -400,6 +433,19 @@ export default function SheetApp({ user }: { user: { name: string; email: string
               </svg>
               Product summary
             </button>
+            <button
+              role="tab"
+              aria-selected={view === "report"}
+              className={view === "report" ? "tab on" : "tab"}
+              onClick={() => setView("report")}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="18" y1="20" x2="18" y2="10" />
+                <line x1="12" y1="20" x2="12" y2="4" />
+                <line x1="6" y1="20" x2="6" y2="14" />
+              </svg>
+              Monthly report
+            </button>
           </div>
         </div>
 
@@ -443,7 +489,7 @@ export default function SheetApp({ user }: { user: { name: string; email: string
       </header>
 
       {/* ── Toolbar & Filters ── */}
-      <section className="controls" aria-label="Search and filters">
+      <section className={view === "report" ? "controls hidden" : "controls"} aria-label="Search and filters">
         <div className="search">
           <svg className="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="11" cy="11" r="8" />
@@ -502,6 +548,30 @@ export default function SheetApp({ user }: { user: { name: string; email: string
           </label>
 
           <label className="field">
+            <span>Delivery</span>
+            <select value={state} onChange={(e) => (setState(e.target.value), setPage(1))}>
+              <option value="">Any</option>
+              {DELIVERY_STATES.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="field">
+            <span>Discount</span>
+            <select value={discount} onChange={(e) => (setDiscount(e.target.value), setPage(1))}>
+              <option value="">Any</option>
+              {DISCOUNT_FILTERS.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="field">
             <span>From</span>
             <input type="date" value={from} onChange={(e) => (setFrom(e.target.value), setPage(1))} />
           </label>
@@ -524,20 +594,28 @@ export default function SheetApp({ user }: { user: { name: string; email: string
           )}
 
           {view === "orders" && (
-            <a className="btn small export" href={exportHref} download title="Export currently filtered rows to CSV">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
-              Export CSV
-            </a>
+            <details className="export-menu">
+              <summary className="btn small export" title="Export the currently filtered rows">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                Export
+              </summary>
+              <div className="export-pop">
+                <a href={exportHref("xlsx")} download>Excel (.xlsx) <small>with yellow / red discounts</small></a>
+                <a href={exportHref("csv")} download>CSV <small>plain text</small></a>
+              </div>
+            </details>
           )}
         </div>
       </section>
 
       {/* ── Main View Content ── */}
-      {view === "summary" ? (
+      {view === "report" ? (
+        <ReportView reloadKey={reloadKey} />
+      ) : view === "summary" ? (
         <>
           <SummaryPivot rows={summary} loading={loading} />
           {error && (
@@ -578,7 +656,9 @@ export default function SheetApp({ user }: { user: { name: string; email: string
                 return (
                   <tr
                     key={r.shopify_line_id}
-                    className={`${sameOrder ? "" : "group-start"}${fresh.has(r.shopify_line_id) ? " fresh" : ""}`}
+                    className={`${sameOrder ? "" : "group-start"}${fresh.has(r.shopify_line_id) ? " fresh" : ""}${
+                      r.discount_kind === "custom" ? " disc-row-custom" : r.discount_kind !== "none" ? " disc-row-real" : ""
+                    }`}
                   >
                     <td className="gutter">{firstRow + i + 1}</td>
 
@@ -634,6 +714,31 @@ export default function SheetApp({ user }: { user: { name: string; email: string
                         </select>
                       ) : (
                         <span className={`pill s-${r.status}`}>{statusLabel(r.status)}</span>
+                      )}
+                    </td>
+
+                    {/* Delivery */}
+                    <td className="col-delivery">
+                      {sameOrder ? null : <span className={`pill d-${r.delivery_state}`}>{deliveryLabel(r.delivery_state)}</span>}
+                    </td>
+
+                    {/* Order total */}
+                    <td className="col-total">{sameOrder ? null : money(r.order_total, r.currency)}</td>
+
+                    {/* Discount: yellow = custom (typed by staff), red = code / automatic */}
+                    <td className="col-discount">
+                      {sameOrder || r.discount_kind === "none" ? null : (
+                        <div className={`disc ${r.discount_kind}`} title={r.discount_reason ?? r.discount_codes ?? undefined}>
+                          <span className="disc-top">
+                            <strong>{money(r.discount_total, r.currency)}</strong>
+                            <span className={`disc-chip ${r.discount_kind}`}>{discountLabel(r.discount_kind)}</span>
+                          </span>
+                          {r.discount_reason ? (
+                            <em className="disc-reason">{r.discount_reason}</em>
+                          ) : r.discount_codes ? (
+                            <span className="disc-code">{r.discount_codes}</span>
+                          ) : null}
+                        </div>
                       )}
                     </td>
 
@@ -713,13 +818,18 @@ export default function SheetApp({ user }: { user: { name: string; email: string
           <span className={`live live-${live}`} title="Supabase Realtime WebSocket Connection">
             <i /> {live === "live" ? "Live updates active" : live === "connecting" ? "Connecting..." : "Offline"}
           </span>
+          {health?.lastWebhook && (
+            <span title={`Last Shopify event: ${health.lastWebhook.value}`}>Shopify: {timeAgo(health.lastWebhook.updated_at)}</span>
+          )}
           {view === "orders" ? (
             <span>
               <strong>{total.toLocaleString()}</strong> {total === 1 ? "line item" : "line items"}
               {loading ? " · Loading..." : ""}
             </span>
-          ) : (
+          ) : view === "summary" ? (
             <span>Cancelled orders are automatically excluded</span>
+          ) : (
+            <span>Monthly report · times in Asia/Dhaka</span>
           )}
         </div>
 

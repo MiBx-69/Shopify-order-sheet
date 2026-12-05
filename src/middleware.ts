@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextRequest, NextResponse } from "next/server";
 
 // Refreshes the Supabase session cookie and keeps signed-out visitors on /login.
-// Roles are checked inside each route (src/lib/auth.ts). Webhooks are excluded (HMAC verified).
+// Roles are checked inside each route (src/lib/auth.ts). Webhooks (HMAC verified) and /api/cron (bearer CRON_SECRET) are excluded.
 export async function middleware(req: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -39,5 +39,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api/webhooks|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!api/webhooks|api/cron|_next/static|_next/image|favicon.ico).*)"],
 };

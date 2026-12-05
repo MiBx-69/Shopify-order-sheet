@@ -6,11 +6,25 @@ import { requireRole } from "@/lib/auth";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const TOPICS = ["ORDERS_CREATE", "ORDERS_UPDATED", "ORDERS_EDITED", "ORDERS_CANCELLED", "ORDERS_DELETE"];
+// Orders keep the sheet current; refunds and fulfillment events keep Delivered / Returned current.
+const TOPICS = [
+  "ORDERS_CREATE",
+  "ORDERS_UPDATED",
+  "ORDERS_EDITED",
+  "ORDERS_CANCELLED",
+  "ORDERS_PAID",
+  "ORDERS_FULFILLED",
+  "ORDERS_PARTIALLY_FULFILLED",
+  "ORDERS_DELETE",
+  "REFUNDS_CREATE",
+  "FULFILLMENTS_CREATE",
+  "FULFILLMENTS_UPDATE",
+  "FULFILLMENT_EVENTS_CREATE",
+];
 
 const GET_WEBHOOKS = `
   query GetWebhooks {
-    webhookSubscriptions(first: 50) {
+    webhookSubscriptions(first: 100) {
       edges {
         node {
           id
